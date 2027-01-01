@@ -92,6 +92,28 @@
     };
   };
 
+  # Remote store for CI builds, served as nix-build.svc.baksteeninc.net. Jobs build with
+  # --store ssh-ng://, so nix-ssh needs no trust: builds run sandboxed in the daemon
+  nix.sshServe = {
+    enable = true;
+    protocol = "ssh-ng";
+  };
+  environment.etc."ssh/nix-ssh-principals".text = ''
+    nix-builder
+  '';
+  # Certificates from OpenBao's SSH CA, only for nix-ssh
+  services.openssh.extraConfig = ''
+    Match User nix-ssh
+      TrustedUserCAKeys ${./ssh-ca.pub}
+      AuthorizedPrincipalsFile /etc/ssh/nix-ssh-principals
+    Match All
+  '';
+  # The store doubles as the build cache; collect garbage only when space runs low
+  nix.settings = {
+    min-free = 20 * 1024 * 1024 * 1024;
+    max-free = 60 * 1024 * 1024 * 1024;
+  };
+
   # Set up hardware
   imports = [
     ./hardware-configuration.nix
