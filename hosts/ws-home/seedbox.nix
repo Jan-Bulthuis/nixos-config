@@ -124,6 +124,44 @@ in
     '';
   };
 
+  systemd.services.seedbox-reresolve = {
+    description = "Re-resolve the seedbox VPN endpoint";
+    requisite = [ "seedbox-netns.service" ];
+    after = [ "seedbox-netns.service" ];
+    path = with pkgs; [
+      iproute2
+      wireguard-tools
+      gnugrep
+      gawk
+      coreutils
+      getent
+    ];
+    serviceConfig.Type = "oneshot";
+    script = ''
+      set -euo pipefail
+      wg_() { ip netns exec ${netns} wg "$@"; }
+      last=$(wg_ show ${wgIf} latest-handshakes | awk '{print $2}' | head -1)
+      age=$(( $(date +%s) - ''${last:-0} ))
+      [ "$age" -lt 300 ] && exit 0
+
+      endpoint=$(grep -iE '^\s*Endpoint\s*=' ${secret "wireguard"} | cut -d= -f2- | tr -d ' ' | head -1)
+      host=''${endpoint%:*}
+      port=''${endpoint##*:}
+      # Resolve on the host, DNS in the namespace goes through the dead tunnel
+      ip=$(getent ahostsv4 "$host" | awk '{print $1; exit}')
+      peer=$(wg_ show ${wgIf} peers | head -1)
+      echo "Last handshake ''${age}s ago, setting endpoint to $ip:$port"
+      wg_ set ${wgIf} peer "$peer" endpoint "$ip:$port"
+    '';
+  };
+  systemd.timers.seedbox-reresolve = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "5min";
+      OnUnitActiveSec = "2min";
+    };
+  };
+
   services.qbittorrent = {
     enable = true;
     profileDir = dataDir;
