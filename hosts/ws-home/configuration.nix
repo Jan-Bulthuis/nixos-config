@@ -104,14 +104,11 @@
     enable = true;
     protocol = "ssh-ng";
   };
-  environment.etc."ssh/nix-ssh-principals".text = ''
-    nix-builder
-  '';
-  # Certificates from OpenBao's SSH CA, only for nix-ssh
+  # Certificates from OpenBao's SSH CA, only for nix-ssh.
+  users.users.nix-ssh.openssh.authorizedPrincipals = [ "nix-builder" ];
   services.openssh.extraConfig = ''
     Match User nix-ssh
       TrustedUserCAKeys ${./ssh-ca.pub}
-      AuthorizedPrincipalsFile /etc/ssh/nix-ssh-principals
     Match All
   '';
   # The store doubles as the build cache; collect garbage only when space runs low
