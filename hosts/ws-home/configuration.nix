@@ -94,6 +94,12 @@
 
   # Remote store for CI builds, served as nix-build.svc.baksteeninc.net. Jobs build with
   # --store ssh-ng://, so nix-ssh needs no trust: builds run sandboxed in the daemon
+  networking.interfaces.eno1.ipv6.addresses = [
+    {
+      address = "fdd3:287c:a98f:60::b";
+      prefixLength = 64;
+    }
+  ];
   nix.sshServe = {
     enable = true;
     protocol = "ssh-ng";
